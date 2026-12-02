@@ -1,0 +1,150 @@
+# YouTube 去广告增强版 (Egern)
+# Converted from https://raw.githubusercontent.com/your98k/Rule-Hub/main/Stash/YouTube-ADBlock-Enhanced.stoverride (v1.3.4)
+# Conversion notes:
+# - The 5 scripts were Surge/Stash-style ($done/$persistentStore/$argument/$httpClient).
+#   Egern has no such globals, so each script is wrapped in a compat layer
+#   (export default async function(ctx)) that emulates them via ctx.*.
+#   Original script logic is embedded verbatim inside the wrappers.
+# - The Stash rule blocking QUIC to youtubei.googleapis.com is NOT carried over:
+#   enable block_quic globally (or on your proxy group) instead; your 守候 group
+#   already has block_quic: true.
+# - MITM hostname rr*.googlevideo.com is widened to *.googlevideo.com.
+# - 12 module arguments live in compat_arguments below; edit them to change behaviour.
+name: YouTube 去广告增强版
+description: YouTube 去广告与增强 (Egern 版，转换自 your98k/Rule-Hub YouTube-ADBlock-Enhanced 1.3.4)。5 个脚本经兼容层转写为 Egern 原生 ESM 脚本，原逻辑未改。需配合 MITM 证书与阻止 QUIC 使用。
+author: your98k
+homepage: https://github.com/your98k/Rule-Hub
+icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/04ProxySoft/Youtube.png
+compat_arguments:
+  autoHd: false
+  blockAi: false
+  blockGames: false
+  blockShorts: false
+  blockStore: false
+  blockUpload: false
+  blockVerticalLive: false
+  jumpAhead: false
+  onTheGo: false
+  homeFeedPatch: true
+  captionLang: zh-Hans
+  lyricLang: 'off'
+compat_arguments_desc: autoHd=False（自动最高画质）；blockAi=False（隐藏智能助手）；blockGames=False（隐藏内置游戏）；blockShorts=False（隐藏短片按钮）；blockStore=False（隐藏商品橱窗）；blockUpload=False（隐藏上传按钮）；blockVerticalLive=False（隐藏竖屏直播）；jumpAhead=False（开启精彩跳转）；onTheGo=False（开启通勤模式）；homeFeedPatch=True（首页信息流补强）；captionLang=zh-Hans（字幕翻译语言）；lyricLang=off（歌词翻译语言）。改参数请编辑本模块的
+  compat_arguments（或在主配置的模块引用里覆盖）。
+url_rewrites:
+- match: ^https?://s\.youtube\.com/api/stats/ads
+  location: http://reject/
+- match: ^https?://www\.youtube\.com/(?:pagead|pcs)/
+  location: http://reject/
+mitm:
+  hostnames:
+    includes:
+    - '*.googlevideo.com'
+    - s.youtube.com
+    - www.youtube.com
+    - youtubei.googleapis.com
+scriptings:
+- http_request:
+    name: YouTube.Stash.request
+    match: ^https?://(?:(?:youtubei\.googleapis\.com/youtubei/v1/(?:player/ad_break|log_event))|(?:[A-Za-z0-9_-]+\.googlevideo\.com/(?:initplayback|videoplayback)))(?:\?.*)?$
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/YouTube-ADBlock/YouTube.Stash.request.js
+    timeout: 15
+    body_required: true
+    binary_body: true
+    max_size: 52428800
+    env:
+      autoHd: '{{{autoHd}}}'
+      blockAi: '{{{blockAi}}}'
+      blockGames: '{{{blockGames}}}'
+      blockShorts: '{{{blockShorts}}}'
+      blockStore: '{{{blockStore}}}'
+      blockUpload: '{{{blockUpload}}}'
+      blockVerticalLive: '{{{blockVerticalLive}}}'
+      jumpAhead: '{{{jumpAhead}}}'
+      onTheGo: '{{{onTheGo}}}'
+      homeFeedPatch: '{{{homeFeedPatch}}}'
+      captionLang: '{{{captionLang}}}'
+      lyricLang: '{{{lyricLang}}}'
+- http_response:
+    name: YouTube.Stash.response
+    match: ^https?://youtubei\.googleapis\.com/youtubei/v1/(?:navigation/resolve_url|browse|next|player|search|reel/reel_watch_sequence|guide|account/get_setting|get_watch)(?:\?.*)?$
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/YouTube-ADBlock/YouTube.Stash.response.js
+    timeout: 15
+    body_required: true
+    binary_body: true
+    max_size: 52428800
+    env:
+      autoHd: '{{{autoHd}}}'
+      blockAi: '{{{blockAi}}}'
+      blockGames: '{{{blockGames}}}'
+      blockShorts: '{{{blockShorts}}}'
+      blockStore: '{{{blockStore}}}'
+      blockUpload: '{{{blockUpload}}}'
+      blockVerticalLive: '{{{blockVerticalLive}}}'
+      jumpAhead: '{{{jumpAhead}}}'
+      onTheGo: '{{{onTheGo}}}'
+      homeFeedPatch: '{{{homeFeedPatch}}}'
+      captionLang: '{{{captionLang}}}'
+      lyricLang: '{{{lyricLang}}}'
+- http_response:
+    name: YouTube.Stash.key
+    match: ^https?://youtubei\.googleapis\.com/youtubei/v1/(?:config|log_event)(?:\?.*)?$
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/YouTube-ADBlock/YouTube.Stash.key.js
+    timeout: 15
+    body_required: true
+    binary_body: true
+    max_size: 52428800
+    env:
+      autoHd: '{{{autoHd}}}'
+      blockAi: '{{{blockAi}}}'
+      blockGames: '{{{blockGames}}}'
+      blockShorts: '{{{blockShorts}}}'
+      blockStore: '{{{blockStore}}}'
+      blockUpload: '{{{blockUpload}}}'
+      blockVerticalLive: '{{{blockVerticalLive}}}'
+      jumpAhead: '{{{jumpAhead}}}'
+      onTheGo: '{{{onTheGo}}}'
+      homeFeedPatch: '{{{homeFeedPatch}}}'
+      captionLang: '{{{captionLang}}}'
+      lyricLang: '{{{lyricLang}}}'
+- http_response:
+    name: YouTube.Stash.ump
+    match: ^https?://[A-Za-z0-9_-]+\.googlevideo\.com/initplayback(?:\?.*)?$
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/YouTube-ADBlock/YouTube.Stash.ump.js
+    timeout: 15
+    body_required: true
+    binary_body: true
+    max_size: 52428800
+    env:
+      autoHd: '{{{autoHd}}}'
+      blockAi: '{{{blockAi}}}'
+      blockGames: '{{{blockGames}}}'
+      blockShorts: '{{{blockShorts}}}'
+      blockStore: '{{{blockStore}}}'
+      blockUpload: '{{{blockUpload}}}'
+      blockVerticalLive: '{{{blockVerticalLive}}}'
+      jumpAhead: '{{{jumpAhead}}}'
+      onTheGo: '{{{onTheGo}}}'
+      homeFeedPatch: '{{{homeFeedPatch}}}'
+      captionLang: '{{{captionLang}}}'
+      lyricLang: '{{{lyricLang}}}'
+- http_response:
+    name: YouTube.Stash.timedtext
+    match: ^https?://(?:www\.|m\.|music\.)?youtube\.com/api/timedtext(?:\?.*)?$
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/YouTube-ADBlock/YouTube.Stash.timedtext.js
+    timeout: 15
+    body_required: true
+    binary_body: true
+    max_size: 52428800
+    env:
+      autoHd: '{{{autoHd}}}'
+      blockAi: '{{{blockAi}}}'
+      blockGames: '{{{blockGames}}}'
+      blockShorts: '{{{blockShorts}}}'
+      blockStore: '{{{blockStore}}}'
+      blockUpload: '{{{blockUpload}}}'
+      blockVerticalLive: '{{{blockVerticalLive}}}'
+      jumpAhead: '{{{jumpAhead}}}'
+      onTheGo: '{{{onTheGo}}}'
+      homeFeedPatch: '{{{homeFeedPatch}}}'
+      captionLang: '{{{captionLang}}}'
+      lyricLang: '{{{lyricLang}}}'
