@@ -16,7 +16,7 @@ author: your98k
 homepage: https://github.com/your98k/Rule-Hub
 icon: https://raw.githubusercontent.com/lige47/QuanX-icon-rule/main/icon/04ProxySoft/Youtube.png
 compat_arguments:
-  autoHd: false
+  autoHd: true
   blockAi: false
   blockGames: false
   blockShorts: false
@@ -28,7 +28,7 @@ compat_arguments:
   homeFeedPatch: true
   captionLang: zh-Hans
   lyricLang: 'off'
-compat_arguments_desc: autoHd=False（自动最高画质）；blockAi=False（隐藏智能助手）；blockGames=False（隐藏内置游戏）；blockShorts=False（隐藏短片按钮）；blockStore=False（隐藏商品橱窗）；blockUpload=False（隐藏上传按钮）；blockVerticalLive=False（隐藏竖屏直播）；jumpAhead=False（开启精彩跳转）；onTheGo=False（开启通勤模式）；homeFeedPatch=True（首页信息流补强）；captionLang=zh-Hans（字幕翻译语言）；lyricLang=off（歌词翻译语言）。改参数请编辑本模块的
+compat_arguments_desc: autoHd=True（自动最高画质）；blockAi=False（隐藏智能助手）；blockGames=False（隐藏内置游戏）；blockShorts=False（隐藏短片按钮）；blockStore=False（隐藏商品橱窗）；blockUpload=False（隐藏上传按钮）；blockVerticalLive=False（隐藏竖屏直播）；jumpAhead=False（开启精彩跳转）；onTheGo=False（开启通勤模式）；homeFeedPatch=True（首页信息流补强）；captionLang=zh-Hans（字幕翻译语言）；lyricLang=off（歌词翻译语言）。改参数请编辑本模块的
   compat_arguments（或在主配置的模块引用里覆盖）。
 url_rewrites:
 - match: ^https?://s\.youtube\.com/api/stats/ads
