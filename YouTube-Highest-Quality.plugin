@@ -1,0 +1,17 @@
+# YouTube 最高画质
+# 让 YouTube App 自动播放最高画质：拦截 player 接口，只保留最高分辨率的视频流，
+# App 的“自动”画质就只能选到最高档（4K 的视频播 4K，只有 1080p 的播 1080p）。
+# 适用：YouTube App（iOS）。需 Loon 的 MITM 证书已安装并信任，且 MITM 开着。
+# 注意：只对 App 生效，网页版 YouTube / Apple TV 不走这条路。
+
+[Plugin]
+name = YouTube 最高画质
+author = kiku
+desc = YouTube App 自动播放最高画质
+version = 1.0.0
+
+[MITM]
+hostname = youtubei.googleapis.com
+
+[Script]
+http-response ^https?://youtubei\.googleapis\.com/youtubei/v1/player script-path=https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/YouTube-Highest-Quality.js, requires-body=true, timeout=10, tag=YouTube 最高画质
