@@ -1,0 +1,195 @@
+# 节点 IP 质量检测 (Egern)
+# Converted from MaYIHEI/paperclip Loon plugin "节点 IP 质量检测 · 混合模式"
+# (ipquality-web-test.lpx, 2026-08-04 poc12):
+# https://github.com/MaYIHEI/paperclip/tree/main/loon/ipquality-web-test
+#
+# 包含：3 个 IP 快速检测（基础信息 / 风险 / 流媒体与 AI）、1 个 IP 自选检测
+# 网页启动器、1 个检测页面（http://paperclip.test/ipquality）和 15 个检测
+# 接口（基础信息 / 类型属性 / 风险评分 / 风险因素 / 出口分流 / BGP 信息 /
+# BGP 路径 / HTTPS 轻量测速 / 入站路径 / 三网探针延迟 / MTR / HTTPS 稳定性 /
+# 流媒体与 AI / 地区一致性 / 数据状态）。
+#
+# 转换说明：
+# - 4 个脚本原本是 Loon/Surge 写法（$done/$request/$argument/$persistentStore/
+#   $environment/$httpClient/$notification/$utils），Egern 没有这些全局变量，
+#   所以每个脚本都包了一层兼容层（export default async function(ctx)），用
+#   ctx.request/ctx.response/ctx.env/ctx.storage/ctx.http/ctx.notify/
+#   ctx.lookupIP 来模拟，原逻辑原样嵌入、未改动。
+# - 核心检测引擎 ipquality.js 不由本模块提供：quick 与 web-module 脚本运行时
+#   像原来一样从 MaYIHEI/paperclip 仓库（固定 commit）动态拉取并执行
+#   （new Function）。兼容层把 $httpClient/$notification/$utils/console 也挂
+#   在 globalThis 上，就是为了让这段动态加载的代码能读到它们。
+# - 检测流量走哪条节点是关键：Loon 的 $httpClient 用 `node:` 指定节点，
+#   这里映射成 Egern ctx.http 的 `policy:`（节点名或 DIRECT）。每次探测都
+#   明确指定策略，所以测的是目标节点的出口 IP，不是当前活动节点。
+# - 超时单位：paperclip 脚本的 timeout 是毫秒（2200/7000/12000），兼容层
+#   直接当毫秒传给 ctx.http（和 YouTube 那个乘以 1000 的写法不一样）。
+# - $utils（Loon 本地 IP 库）用 Egern 的 ctx.lookupIP(ip) 模拟，同步返回
+#   {country, asn, organization}：ipasn -> "AS"+asn，ipaso -> organization，
+#   geoip -> country。查不到只返回空串，不影响检测。
+# - 通用脚本在 Egern 里没有 Loon 那种“从节点页运行并传入节点名”的入口，
+#   所以节点名改由下面的模块参数 targetNode 传入（见 compat_arguments）。
+#   改完参数后重新运行通用脚本即可。
+# - 通用脚本的返回值在 Loon 里是一个 HTML 报告面板；Egern 通用脚本只能返回
+#   Widget DSL，所以兼容层把报告去 HTML 标签转成文字做成小组件返回；同时
+#   quick 检测还会额外发一条 300 字以内的通知摘要，免得小组件没显示时
+#   用户看不到结果。web-test 启动器本身就会发一条带打开链接的通知，点按
+#   通知（或点按它返回的小组件）进入 Safari 检测页。
+# - 检测页原来是 Loon 的 Rewrite 响应 mock；Egern 的 url_rewrites 不能 mock
+#   响应体，所以改由 IPQualityPage.js 这个 http_request 脚本用 ctx.respond()
+#   原样返回同一份 HTML、同一组响应头。paperclip.test 是虚构本地域名，
+#   全站都是明文 HTTP，不需要 MITM；下面的 rules 只是把它钉在 DIRECT，
+#   让 Egern 明确接管这部分流量（脚本拦截在发请求之前，实际不会产生连接）。
+# - 会话（session）靠 ctx.storage 在 web-test 启动器与各接口脚本之间共享，
+#   有效期 30 分钟；如果 Egern 的 storage 是按脚本隔离的，网页检测会报
+#   “检测会话无效”，届时请反馈，这是本转换在真机上最需要验证的一点。
+# - 其余真机待验证：ctx.http 的 policy 能否直接写节点名；new Function 在
+#   Egern 脚本运行时是否可用；通用脚本手动运行时小组件是否显示。
+name: 节点 IP 质量检测
+description: 节点 IP 质量检测（Egern 版，转换自 MaYIHEI/paperclip Loon 插件）。快速检测基础信息/风险/流媒体，或打开自选检测网页逐项检测；先在模块参数里填好要测的节点名。
+author: MaYIHEI
+homepage: https://github.com/MaYIHEI/paperclip/tree/main/loon/ipquality-web-test
+icon: https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/loon/ipquality-web-test/icon.png
+compat_arguments:
+  targetNode: ''
+compat_arguments_desc: targetNode=要检测的节点名称（必填，例如 US05-S2）。Egern 通用脚本无法像 Loon 那样从节点页运行并传入节点名，所以节点名改由模块参数传入；改完后重新运行通用脚本即可。留空会提示未获取到目标节点。
+rules:
+- domain:
+    match: paperclip.test
+    policy: DIRECT
+scriptings:
+- generic:
+    name: IP 快速检测 · 基础信息
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/IPQuality/IPQualityQuick.js
+    timeout: 65
+    env:
+      module: basic
+      node: '{{{targetNode}}}'
+- generic:
+    name: IP 快速检测 · 风险
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/IPQuality/IPQualityQuick.js
+    timeout: 65
+    env:
+      module: risk
+      node: '{{{targetNode}}}'
+- generic:
+    name: IP 快速检测 · 流媒体与 AI
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/IPQuality/IPQualityQuick.js
+    timeout: 65
+    env:
+      module: media
+      node: '{{{targetNode}}}'
+- generic:
+    name: IP 自选检测 · 网页
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/IPQuality/IPQualityWebTest.js
+    timeout: 10
+    env:
+      node: '{{{targetNode}}}'
+- http_request:
+    name: IP 检测页面
+    match: ^http://paperclip\.test/ipquality(?:\?.*)?$
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/IPQuality/IPQualityPage.js
+    timeout: 10
+- http_request:
+    name: IP 检测接口 · 基础信息
+    match: ^http://paperclip\.test/ipquality/api/basic(?:\?.*)?$
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/IPQuality/IPQualityWebModule.js
+    timeout: 65
+    env:
+      module: basic
+- http_request:
+    name: IP 检测接口 · 类型属性
+    match: ^http://paperclip\.test/ipquality/api/types(?:\?.*)?$
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/IPQuality/IPQualityWebModule.js
+    timeout: 65
+    env:
+      module: types
+- http_request:
+    name: IP 检测接口 · 风险评分
+    match: ^http://paperclip\.test/ipquality/api/scores(?:\?.*)?$
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/IPQuality/IPQualityWebModule.js
+    timeout: 65
+    env:
+      module: scores
+- http_request:
+    name: IP 检测接口 · 风险因素
+    match: ^http://paperclip\.test/ipquality/api/factors(?:\?.*)?$
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/IPQuality/IPQualityWebModule.js
+    timeout: 65
+    env:
+      module: factors
+- http_request:
+    name: IP 检测接口 · 出口分流
+    match: ^http://paperclip\.test/ipquality/api/egress(?:\?.*)?$
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/IPQuality/IPQualityWebModule.js
+    timeout: 65
+    env:
+      module: egress
+- http_request:
+    name: IP 检测接口 · BGP 信息
+    match: ^http://paperclip\.test/ipquality/api/bgp(?:\?.*)?$
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/IPQuality/IPQualityWebModule.js
+    timeout: 65
+    env:
+      module: bgp
+- http_request:
+    name: IP 检测接口 · BGP 路径
+    match: ^http://paperclip\.test/ipquality/api/bgppath(?:\?.*)?$
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/IPQuality/IPQualityWebModule.js
+    timeout: 65
+    env:
+      module: bgppath
+- http_request:
+    name: IP 检测接口 · 节点 HTTPS 轻量测速
+    match: ^http://paperclip\.test/ipquality/api/speed(?:\?.*)?$
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/IPQuality/IPQualitySpeed.js
+    timeout: 20
+- http_request:
+    name: IP 检测接口 · 入站路径
+    match: ^http://paperclip\.test/ipquality/api/inbound(?:\?.*)?$
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/IPQuality/IPQualityWebModule.js
+    timeout: 65
+    env:
+      module: inbound
+- http_request:
+    name: IP 检测接口 · 三网探针延迟
+    match: ^http://paperclip\.test/ipquality/api/ping(?:\?.*)?$
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/IPQuality/IPQualityWebModule.js
+    timeout: 65
+    env:
+      module: ping
+- http_request:
+    name: IP 检测接口 · MTR
+    match: ^http://paperclip\.test/ipquality/api/mtr(?:\?.*)?$
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/IPQuality/IPQualityWebModule.js
+    timeout: 65
+    env:
+      module: mtr
+- http_request:
+    name: IP 检测接口 · HTTPS 稳定性
+    match: ^http://paperclip\.test/ipquality/api/stability(?:\?.*)?$
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/IPQuality/IPQualityWebModule.js
+    timeout: 65
+    env:
+      module: stability
+- http_request:
+    name: IP 检测接口 · 流媒体与 AI
+    match: ^http://paperclip\.test/ipquality/api/media(?:\?.*)?$
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/IPQuality/IPQualityWebModule.js
+    timeout: 65
+    env:
+      module: media
+- http_request:
+    name: IP 检测接口 · 地区一致性
+    match: ^http://paperclip\.test/ipquality/api/regions(?:\?.*)?$
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/IPQuality/IPQualityWebModule.js
+    timeout: 65
+    env:
+      module: regions
+- http_request:
+    name: IP 检测接口 · 数据状态
+    match: ^http://paperclip\.test/ipquality/api/status(?:\?.*)?$
+    script_url: https://raw.githubusercontent.com/KuoneJ/Loon-Plugins/main/IPQuality/IPQualityWebModule.js
+    timeout: 65
+    env:
+      module: status
