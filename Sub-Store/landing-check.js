@@ -10,6 +10,7 @@
  *   mode=prefix     prefix=覆盖; suffix=追加到原名后
  *   mark_fail=0     1=失败也输出 🏳️|UNKNOWN|未知|未知
  *   key=xxx         ipapi.is key（可选；不填也可用）
+ *   filter=1        1=去掉检测为数据中心的节点（默认）; 0=只打标记不过滤
  */
 
 const CACHE_KEY = "landing_flag_vendor_type_native_ipapiis_v1";
@@ -262,15 +263,25 @@ async function operator(proxies = []) {
 
   });
 
+  // filter=1（默认）时去掉检测为数据中心的节点，只留家宽/非机房
+  const filterOn = String($arguments.filter ?? "1") === "1";
+
+  const kept = [];
   for (let i = 0; i < proxies.length; i++) {
 
     const tag = tags[i];
 
-    if (!tag) continue;
+    if (!tag) { kept.push(proxies[i]); continue; }
+
+    const type = tag.split("|")[2] || "";
+
+    if (filterOn && type === "数据中心") continue;
 
     proxies[i].name = (mode === "suffix")
       ? `${proxies[i].name} ${tag}`.slice(0, 95)
       : `${tag}`.slice(0, 95);
+
+    kept.push(proxies[i]);
 
   }
 
@@ -292,6 +303,6 @@ async function operator(proxies = []) {
 
   } catch {}
 
-  return proxies;
+  return kept;
 
 }
