@@ -22,8 +22,10 @@ export default async function (ctx) {
   }
 
   // ---- $request (Loon shape: {url, method, headers, body}).
-  // ---- Loon gives body as a string, or undefined when there is none;
-  // ---- mirror that so `if ($request.body)` behaves the same.
+  // ---- The app's API bodies are encrypted payloads, so the body is kept
+  // ---- as raw bytes end-to-end; a text decode/re-encode round-trip would
+  // ---- corrupt non-UTF8 bytes. Undefined when there is no body, so
+  // ---- `if ($request.body)` behaves the same as in Loon.
   var __reqHeaders = {};
   try {
     ctx.request.headers.forEach(function (v, k) { __reqHeaders[k] = v; });
@@ -32,7 +34,7 @@ export default async function (ctx) {
   try {
     if (ctx.request.body) {
       var __bytes = new Uint8Array(await ctx.request.arrayBuffer());
-      if (__bytes.length) __reqBody = new TextDecoder().decode(__bytes);
+      if (__bytes.length) __reqBody = __bytes;
     }
   } catch (e) {}
   var $request = { url: ctx.request.url, method: ctx.request.method, headers: __reqHeaders, body: __reqBody };
@@ -51,10 +53,12 @@ export default async function (ctx) {
     var fn = (typeof ctx.http[m] === "function") ? ctx.http[m]
       : (m === "get" || m === "head") ? ctx.http.get : ctx.http.post;
     fn(url, { headers: headers, body: body, timeout: timeoutMs }).then(function (resp) {
-      return resp.text().then(function (text) {
+      // Raw bytes, not text(): the relayed response is an encrypted
+      // payload and must reach the app byte-for-byte.
+      return resp.arrayBuffer().then(function (buf) {
         var h = {};
         try { resp.headers.forEach(function (v, k) { h[k] = v; }); } catch (e) {}
-        callback(null, { status: resp.status, headers: h }, text);
+        callback(null, { status: resp.status, headers: h }, new Uint8Array(buf));
       });
     }).catch(function (err) {
       callback(err || new Error("http failed"), null, null);
